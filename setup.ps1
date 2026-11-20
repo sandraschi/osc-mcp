@@ -110,13 +110,13 @@ async def send_osc(message: OSCMessage, host: str = "127.0.0.1", port: int = 800
         raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=10767, reload=True)
 "@
 
     "run.ps1" = @"
 # Run script for OSCMCP
 $env:PYTHONUNBUFFERED=1
-python -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+python -m uvicorn src.main:app --reload --host 127.0.0.1 --port 10767
 "@
 }
 

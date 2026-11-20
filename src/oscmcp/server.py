@@ -1244,8 +1244,8 @@ if __name__ == "__main__":
             # HTTP transport mode with sampling and conversational features
             server.run(
                 transport="streamable-http",
-                host="0.0.0.0",
-                port=8000,
+                host="127.0.0.1",
+                port=10767,
             )
         else:
             # Default: stdio transport (for MCP clients like Cursor)
