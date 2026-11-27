@@ -4,11 +4,12 @@
     Name         = 'osc-mcp'
     BackendPort  = 10767
     FrontendPort = 10766
-    HealthPath   = '/api/v1/health'
+    HealthPath   = '/api/health'
     WebRoot      = 'web_sota'
     Backend = @{
         Kind          = 'uvicorn'
         UvicornTarget = 'server:app'
+        WorkDir       = 'web_sota\backend'
         SyncExtras    = @('dev')
         SyncOnStart  = $true
         Env           = @{ WEB_PORT = '10767' }
