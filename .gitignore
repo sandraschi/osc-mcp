@@ -213,3 +213,7 @@ native/gen/
 
 # quality-check reports
 reports/
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
