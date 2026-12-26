@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { callTool as callApiTool } from "../lib/api";
 
 export function Control() {
   const [loading, setLoading] = useState(false);
@@ -102,23 +103,17 @@ export function Control() {
   const [muteToggle, setMuteToggle] = useState(false);
   const [sceneText, setSceneText] = useState("Scene 1");
 
-  const callTool = async (name: string, args: Record<string, any> = {}) => {
-    try {
-      const response = await fetch("http://localhost:10767/api/v1/tools/call", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, arguments: args }),
-      });
-      const data = await response.json();
-      if (data.status === "error") {
-        throw new Error(data.message || "Failed to execute tool");
+  // Tools report most failures in their payload; surface those as errors
+  const callTool = useCallback(
+    async (name: string, args: Record<string, any> = {}) => {
+      const result = await callApiTool(name, args);
+      if (result.status === "error") {
+        throw new Error(result.message || `${name} failed`);
       }
-      return data;
-    } catch (err: any) {
-      console.error(`Error calling ${name}:`, err);
-      throw err;
-    }
-  };
+      return result;
+    },
+    [],
+  );
 
   // Fetch all initial data
   const fetchData = useCallback(async () => {
@@ -169,7 +164,7 @@ export function Control() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [callTool]);
 
   useEffect(() => {
     fetchData();
@@ -205,7 +200,7 @@ export function Control() {
         host: service.host,
         port: service.osc_port,
         address: path,
-        args: [Number.isNaN(Number(rawVal)) ? rawVal : Number(rawVal)],
+        values: [Number.isNaN(Number(rawVal)) ? rawVal : Number(rawVal)],
       });
 
       // Update local state value for reflection

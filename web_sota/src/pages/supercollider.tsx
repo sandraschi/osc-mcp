@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { API_BASE } from "@/lib/api";
 
 interface ServerStatus {
   status: string;
@@ -28,6 +27,8 @@ interface ServerStatus {
   actual_sample_rate?: number;
   message?: string;
 }
+
+import { callTool } from "../lib/api";
 
 export function SuperCollider() {
   const [status, setStatus] = useState<Record<string, unknown> | null>(null);
@@ -44,42 +45,10 @@ export function SuperCollider() {
     setLoading(true);
     setStatus({ status: "sending", message: `Executing ${operation}...` });
     try {
-      const response = await fetch(`${API_BASE}/api/v1/tools/call`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "supercollider_manager",
-          arguments: { operation, ...kwargs },
-        }),
+      const resultStatus = await callTool("supercollider_manager", {
+        operation,
+        ...kwargs,
       });
-      const data = await response.json();
-
-      // The real /api/v1/tools/call response nests the actual tool result one
-      // level deeper than this parsing used to check (data.result.content /
-      // data.result.structured_content, not data.content) - this made the
-      // Command Output panel show the raw double-wrapped envelope instead of
-      // the clean result, and left this page unable to read num_synths etc.
-      // out of a "status" call at all (confirmed live against a real scsynth).
-      let resultStatus = data;
-      if (data?.result?.structured_content) {
-        resultStatus = data.result.structured_content;
-      } else if (
-        data?.result?.content &&
-        Array.isArray(data.result.content) &&
-        data.result.content.length > 0
-      ) {
-        try {
-          if (data.result.content[0].type === "text") {
-            resultStatus = JSON.parse(data.result.content[0].text);
-          }
-        } catch {
-          resultStatus = {
-            status: "raw",
-            message: data.result.content[0].text,
-          };
-        }
-      }
-
       setStatus(resultStatus);
       return resultStatus;
     } catch (error) {

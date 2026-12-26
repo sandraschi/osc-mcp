@@ -31,6 +31,8 @@ interface Preset {
   cables: number;
 }
 
+import { callTool } from "../lib/api";
+
 export function VCVRack() {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<any>(null);
@@ -64,16 +66,11 @@ export function VCVRack() {
   ) => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE}/api/v1/tools/call`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "vcv_manager",
-          arguments: { operation, ...args },
-        }),
+      const resultStatus = await callTool("vcv_manager", {
+        operation,
+        ...args,
       });
-      const data = await response.json();
-      setStatus(data);
+      setStatus(resultStatus);
     } catch (error) {
       console.error("Error calling vcv_manager:", error);
       setStatus({ error: String(error) });

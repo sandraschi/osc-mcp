@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
+import { callTool } from "../lib/api";
 
 export function MaxMSP() {
   const [status, setStatus] = useState<Record<string, unknown> | null>(null);
@@ -16,31 +17,10 @@ export function MaxMSP() {
     setLoading(true);
     setStatus({ status: "sending", message: `Executing ${operation}...` });
     try {
-      const response = await fetch("http://localhost:10767/api/v1/tools/call", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "maxmsp_manager",
-          arguments: { operation, ...kwargs },
-        }),
+      const resultStatus = await callTool("maxmsp_manager", {
+        operation,
+        ...kwargs,
       });
-      const data = await response.json();
-
-      let resultStatus = data;
-      if (
-        data?.content &&
-        Array.isArray(data.content) &&
-        data.content.length > 0
-      ) {
-        try {
-          if (data.content[0].type === "text") {
-            resultStatus = JSON.parse(data.content[0].text);
-          }
-        } catch {
-          resultStatus = { status: "raw", message: data.content[0].text };
-        }
-      }
-
       setStatus(resultStatus);
     } catch (error) {
       console.error("Error calling MaxMSP manager:", error);
