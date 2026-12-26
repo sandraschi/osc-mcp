@@ -17,7 +17,7 @@ just lint                          # ruff + biome ci web_sota
 just fix                           # ruff --fix + biome --write
 just types                         # tsc --noEmit in web_sota
 just gates-green                   # lint + types + pytest
-just serve                         # uv run python -m oscmcp (stdio) / uvicorn oscmcp.server:app --port 10767
+just serve                         # uv run python -m oscmcp (stdio)
 .\start.ps1                        # backend 10767 + frontend 10766 + health poll + auto-browser
 ```
 
@@ -28,6 +28,17 @@ just serve                         # uv run python -m oscmcp (stdio) / uvicorn o
 - `src/oscmcp/apps/` — `obs.py`, `qlab.py`, `vrchat.py`, `midibridge.py`, `oscquery.py` (7 dead files removed 2026-09)
 - `src/oscmcp/api/main.py` — FastAPI + `GET /api/v1/health|stats|diagnostics|capabilities` + `POST /tools/call`
 - `src/oscmcp/app_detect.py` — install/running detection for 10 wrapped apps (glob-versioned paths)
+
+## Building the desktop app and the MCPB bundle
+
+```powershell
+just build-native                     # dist\osc-mcp-<version>-setup.exe
+just mcpb-pack                        # dist\osc-mcp-v<version>.mcpb
+```
+
+`native/build.ps1` builds the dashboard for the installed app's port, freezes the backend, starts the frozen backend on a free port and stops the build if it does not answer. Record each build in `BUILD_LOG.md`.
+
+The version is written in several files; `tests/test_api_llm_and_stats.py` fails when they differ. `tests/test_native_config.py` does the same for the installed app's port.
 
 ## Testing
 

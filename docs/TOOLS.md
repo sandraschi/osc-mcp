@@ -24,6 +24,16 @@ Each uses `operation` enum (keeps tool count SOTA).
 
 `ableton_manager` (11000, needs AbletonOSC), `vcv_manager` (`/fader,/encoder,/button` + mapping-slot Id — NOT `/param`), `touchdesigner_manager`, `vrchat_manager`, `supercollider_manager` (57110 scsynth), `maxmsp_manager`, `resolume_manager` (`/composition/layers/{layer}/video/opacity`), `puredata_manager`, `audio_workflow_manager`, `osc_recorder_manager`, `music_orchestrator`, `music_loader_manager`, `obs_manager` (WS 4455), `qlab_manager` (53000 macOS-only), `set_vrchat_expression` (`FT/v2/{expr}`), `trigger_vrchat_haptic_lfo` (LFO)
 
+### osc_recorder_manager
+
+| Operation | Needs | Notes |
+|---|---|---|
+| `start_recording` | `recording_name`, `port` | Records from the OSC server running on `port`; `filter_address` keeps addresses containing that text |
+| `stop_recording` | `recording_name` | Error if it is not recording |
+| `playback_recording` | `recording_name` | Original timing divided by `playback_speed`; sends to `port` on this machine (default 10001); `loop=True` repeats in the background |
+| `stop_playback` | `recording_name` | Stops a looping playback |
+| `list_recordings`, `get_recording_info`, `delete_recording` | | Recordings are kept in memory until the server stops |
+
 ## Workflows (4)
 `generate_osc_workflow` (ctx.sample), `execute_osc_workflow` (validate+sleeps), `list_arazzo_workflows`, `save_workflow_descriptor`
 

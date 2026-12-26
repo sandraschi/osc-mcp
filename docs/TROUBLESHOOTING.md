@@ -2,7 +2,7 @@
 
 ## Silent no-op (most common)
 
-OSC is UDP fire-and-forget — a `status: success` from `send_osc_message` means the datagram hit the OS, not that the app acted. Check: is the app running, is its OSC input enabled on the expected port (see `docs/ONBOARDING.md` per-app bullets), is the firewall open for UDP, and (Ableton = AbletonOSC installed+enabled in Link/Tempo/MIDI; VCV Rack = OSCelot Send/Receive toggles ON, send twice — first types slot, second applies value). Verify via read-back: `ableton_manager get_status`, `show_recent_messages`, or visual check.
+OSC is UDP fire-and-forget - a `status: success` from `send_osc_message` means the datagram hit the OS, not that the app acted. Check: is the app running, is its OSC input enabled on the expected port (see `docs/ONBOARDING.md` per-app bullets), is the firewall open for UDP, and (Ableton = AbletonOSC installed+enabled in Link/Tempo/MIDI; VCV Rack = OSCelot Send/Receive toggles ON, send twice - first types slot, second applies value). Verify via read-back: `supercollider_manager` `status`, `show_recent_messages`, or visual check.
 
 ## By app
 
@@ -17,6 +17,17 @@ OSC is UDP fire-and-forget — a `status: success` from `send_osc_message` means
 ## Backend offline (`GET /api/v1/health fails`) — `Dashboard` shows Offline
 
 Run `.\start.ps1` (clears zombie ports 10766/10767, polls `/api/v1/health`, hosts Vite). Or `uv run uvicorn oscmcp.api.main:app --port 10767` + `npx vite --port 10766 --host 127.0.0.1` in `web_sota`. Check `netstat -ano | findstr 10767` for zombie PIDs.
+
+**Installed app offline:** it uses port 11332. Read `%LOCALAPPDATA%\com.sandraschi.osc-mcp\logs\backend-spawn.log`; a working start ends with `health check PASSED`.
+
+## Dashboard chat: no models or an error
+
+The chat needs Ollama (port 11434) or LM Studio's local server (port 1234). Start one, then pick the engine and model on the Settings page. The first answer can take minutes while a large model loads.
+
+## Recorder
+
+- `start_recording` needs a running OSC server on that port (`start_osc_server`).
+- `playback_recording` sends to `port` on this machine (default 10001) and returns when it has finished. With `loop=True` it returns at once and repeats until `stop_playback` or `delete_recording`.
 
 ## Build failures
 
