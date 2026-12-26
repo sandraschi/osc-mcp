@@ -31,43 +31,29 @@ export default function Logging() {
   const [tail, setTail] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showClear, setShowClear] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [userScrolled, setUserScrolled] = useState(false);
-  const afterIdRef = useRef<string | null>(null);
   const debounceRef = useRef<any>(null);
 
-  const fetchLogs = useCallback(
-    async (opts: { tail?: boolean; after_id?: string } = {}) => {
-      setLoading(true);
-      const params = new URLSearchParams();
-      params.set("limit", String(limit));
-      params.set("offset", String(offset));
-      params.set("sort", sort);
-      if (level) params.set("level", level);
-      if (kind) params.set("kind", kind);
-      if (search) params.set("search", search);
-      if (opts.after_id) params.set("after_id", opts.after_id);
-      try {
-        const r = await fetch(`${API_BASE}/api/logs?${params}`);
-        const d = await r.json();
-        if (opts.tail && opts.after_id) {
-          setEntries((prev) => [...prev, ...d.entries].slice(-200));
-        } else {
-          setEntries(d.entries);
-        }
-        setTotal(d.total);
-        if (d.entries.length > 0) {
-          afterIdRef.current = d.entries[d.entries.length - 1].id;
-        }
-      } catch (e) {
-        console.error("Log fetch failed", e);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [limit, offset, level, kind, search, sort],
-  );
+  const fetchLogs = useCallback(async () => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    params.set("limit", String(limit));
+    params.set("offset", String(offset));
+    params.set("sort", sort);
+    if (level) params.set("level", level);
+    if (kind) params.set("kind", kind);
+    if (search) params.set("search", search);
+    try {
+      const r = await fetch(`${API_BASE}/api/logs?${params}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      setEntries(d.entries);
+      setTotal(d.total);
+    } catch (e) {
+      console.error("Log fetch failed", e);
+    } finally {
+      setLoading(false);
+    }
+  }, [limit, offset, level, kind, search, sort]);
 
   useEffect(() => {
     fetchLogs();
@@ -75,28 +61,9 @@ export default function Logging() {
 
   useEffect(() => {
     if (!tail) return;
-    const iv = setInterval(() => {
-      if (afterIdRef.current) {
-        fetchLogs({ tail: true, after_id: afterIdRef.current });
-      } else {
-        fetchLogs({ tail: true });
-      }
-    }, 2000);
+    const iv = setInterval(fetchLogs, 2000);
     return () => clearInterval(iv);
   }, [tail, fetchLogs]);
-
-  useEffect(() => {
-    if (tail && !userScrolled && endRef.current) {
-      endRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [tail, userScrolled]);
-
-  const handleScroll = () => {
-    if (!containerRef.current) return;
-    const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
-    const atBottom = scrollHeight - scrollTop - clientHeight < 50;
-    setUserScrolled(!atBottom);
-  };
 
   const handleSearch = (val: string) => {
     setSearch(val);
@@ -218,11 +185,7 @@ export default function Logging() {
         <span className="text-xs text-slate-500 ml-auto">{total} entries</span>
       </div>
 
-      <div
-        ref={containerRef}
-        onScroll={handleScroll}
-        className="h-[65vh] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-relaxed"
-      >
+      <div className="h-[65vh] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-relaxed">
         {entries.length === 0 && !loading && (
           <div className="text-slate-600 text-center py-12">No log entries</div>
         )}
@@ -245,7 +208,6 @@ export default function Logging() {
             <span className="text-slate-300 break-all">{e.detail}</span>
           </div>
         ))}
-        <div ref={endRef} />
       </div>
 
       <div className="flex items-center justify-between text-xs text-slate-500">

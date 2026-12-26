@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
+from oscmcp.activity_log import activity_log
 from oscmcp.server import server
 
 logger = logging.getLogger(__name__)
@@ -87,10 +88,20 @@ async def call_tool(request: ToolCallRequest) -> ToolCallResponse:
         # Execute tool via FastMCP instance
         result = await server.call_tool(request.name, request.arguments)
 
+        # Most tools report failure in their payload rather than by raising
+        payload = result.structured_content or {}
+        meta = {"tool": request.name, "arguments": request.arguments}
+        if payload.get("status") == "error":
+            activity_log.warn("tool_call", f"{request.name}: {payload.get('message', 'error')}", **meta)
+        else:
+            activity_log.info("tool_call", f"{request.name}: ok", **meta)
+
         return ToolCallResponse(status="success", result=result, message=f"Tool {request.name} executed successfully")
 
     except ValueError as e:
+        activity_log.error("tool_call", f"{request.name}: {e}", tool=request.name, arguments=request.arguments)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
         logger.error(f"Error calling tool {request.name}: {e!s}", exc_info=True)
+        activity_log.error("tool_call", f"{request.name}: {e}", tool=request.name, arguments=request.arguments)
         return ToolCallResponse(status="error", message=str(e))

@@ -3,19 +3,30 @@
 import logging
 import platform
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from oscmcp.activity_log import activity_log
 from oscmcp.api import api_router
+from oscmcp.api.logs import router as logs_router
 from oscmcp.server import server as mcp_server
 
 logger = logging.getLogger(__name__)
 
 _START_TIME = time.time()
 
-app = FastAPI(title="OSC-MCP API", description="REST interface for OSC-MCP tools", version="0.3.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    activity_log.info("server", "Server started")
+    yield
+
+
+app = FastAPI(title="OSC-MCP API", description="REST interface for OSC-MCP tools", version="0.3.0", lifespan=lifespan)
 
 # Enable CORS for the webapp and Tauri WebView
 app.add_middleware(
@@ -36,6 +47,7 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+app.include_router(logs_router)
 
 
 @app.get("/api/v1/health")
