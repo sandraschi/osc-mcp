@@ -27,6 +27,9 @@ def slip_encode(data: bytes) -> bytes:
 class OSCClient:
     """Client for sending OSC messages to an OSC server."""
 
+    # Messages sent by this process, over every client and target
+    total_sent = 0
+
     def __init__(self, host: str = "127.0.0.1", port: int = 9000, protocol: str = "udp"):
         """Initialize the OSC client.
 
@@ -64,6 +67,7 @@ class OSCClient:
                 self.connect()
             logger.debug(f"Sending UDP OSC message to {address}: {args}")
             self._client.send_message(address, args)
+            OSCClient.total_sent += 1
         else:
             if self._tcp_socket is None:
                 self.connect()
@@ -81,6 +85,7 @@ class OSCClient:
                 self._tcp_socket = None
                 self.connect()
                 self._tcp_socket.sendall(slip_data)
+            OSCClient.total_sent += 1
 
     def close(self) -> None:
         """Close the OSC client connection."""

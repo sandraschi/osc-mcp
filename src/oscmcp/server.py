@@ -18,6 +18,8 @@ from pydantic import BaseModel, Field
 from pythonosc import dispatcher, osc_server
 from pythonosc.udp_client import SimpleUDPClient
 
+from oscmcp.osc.client import OSCClient
+
 from .apps import OBSOSC, QLabOSC
 from .apps.dynamic_mapper import DynamicToolMapper
 from .apps.midi_tools import register_midi_tools
@@ -130,6 +132,7 @@ async def send_osc_message(
     try:
         client = SimpleUDPClient(host, port)
         client.send_message(address, values)
+        OSCClient.total_sent += 1
         logger.info("Sent OSC message to %s:%s - %s: %s", host, port, address, values)
 
         # Validate the message using LLM sampling

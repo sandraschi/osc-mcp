@@ -1,5 +1,6 @@
 """Main entry point for OSC-MCP FastAPI server."""
 
+import asyncio
 import logging
 import platform
 import time
@@ -7,12 +8,15 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from oscmcp import __version__
 from oscmcp.activity_log import activity_log
 from oscmcp.api import api_router
 from oscmcp.api.logs import router as logs_router
+from oscmcp.app_detect import detect_all
+from oscmcp.osc.client import OSCClient
 from oscmcp.server import server as mcp_server
 
 logger = logging.getLogger(__name__)
@@ -26,7 +30,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="OSC-MCP API", description="REST interface for OSC-MCP tools", version="0.3.0", lifespan=lifespan)
+app = FastAPI(
+    title="OSC-MCP API", description="REST interface for OSC-MCP tools", version=__version__, lifespan=lifespan
+)
 
 # Enable CORS for the webapp and Tauri WebView
 app.add_middleware(
@@ -53,23 +59,28 @@ app.include_router(logs_router)
 @app.get("/api/v1/health")
 @app.get("/health")
 async def health():
-    return {"status": "ok", "server": "osc-mcp-sota", "version": "2026.2.17"}
+    return {"status": "ok", "server": "osc-mcp-sota", "version": __version__}
 
 
 @app.get("/api/v1/stats")
-async def stats():
+async def stats(request: Request):
+    """Live state: which wrapped apps run here, and what this process has sent.
+
+    OSC over UDP has no handshake, so "running" means the app's process exists, not
+    that it is listening for OSC.
+    """
+    apps = await asyncio.to_thread(detect_all)
     return {
         "targets": {
-            "ableton": {"status": "unknown", "port": 11000},
-            "touchdesigner": {"status": "unknown", "port": 12000},
-            "vrchat": {"status": "unknown", "port": 9000},
-            "maxmsp": {"status": "unknown", "port": 13000},
-            "supercollider": {"status": "unknown", "port": 57120},
-            "vcvrack": {"status": "unknown", "port": 14000},
+            a.key: {
+                "status": "running" if a.running else "installed" if a.installed else "not_installed",
+                "port": a.default_osc_port,
+            }
+            for a in apps
         },
-        "messages_sent": 0,
-        "uptime_seconds": 0,
-        "backend_port": 10767,
+        "messages_sent": OSCClient.total_sent,
+        "uptime_seconds": int(time.time() - _START_TIME),
+        "backend_port": request.url.port,
     }
 
 
@@ -82,7 +93,7 @@ async def diagnostics():
     return {
         "status": "ok",
         "server": "osc-mcp-sota",
-        "version": "2026.2.17",
+        "version": __version__,
         "uptime_seconds": int(time.time() - _START_TIME),
         "tool_count": tool_count,
         "system": {
@@ -96,7 +107,7 @@ async def diagnostics():
 
 
 @app.get("/api/v1/capabilities")
-async def capabilities():
+async def capabilities(request: Request):
     """Return server capabilities for SOTA discovery."""
     from oscmcp.server import server as mcp_srv
 
@@ -105,9 +116,9 @@ async def capabilities():
 
     return {
         "server": "OSC-MCP",
-        "version": "0.3.2",
+        "version": __version__,
         "transport": ["stdio", "http"],
-        "port": 10767,
+        "port": request.url.port,
         "features": ["tools", "resources", "prompts", "sampling", "prefab", "skills"],
         "tool_count": tool_count,
     }

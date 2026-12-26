@@ -4,7 +4,7 @@ This module provides a FastMCP 2.10 compliant MCP server for audio/visual automa
 using the Open Sound Control (OSC) protocol.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.3.5"
 
 import logging
 from typing import Any

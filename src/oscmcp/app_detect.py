@@ -199,24 +199,20 @@ def _resolve_glob(patterns: list[str]) -> str | None:
     return None
 
 
-def _find_process(names: list[str]) -> int | None:
-    if not names:
-        return None
-    wanted = {n.lower() for n in names}
-    for proc in psutil.process_iter(["pid", "name"]):
-        try:
-            if (proc.info.get("name") or "").lower() in wanted:
-                return proc.info["pid"]
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
-    return None
+def _running_processes() -> dict[str, int]:
+    """Lower-cased process name -> pid, from one pass over the process table."""
+    return {(p.info["name"] or "").lower(): p.info["pid"] for p in psutil.process_iter(["pid", "name"])}
 
 
-def detect_app(key: str) -> AppStatus:
+def _find_process(names: list[str], running: dict[str, int]) -> int | None:
+    return next((running[n.lower()] for n in names if n.lower() in running), None)
+
+
+def detect_app(key: str, running: dict[str, int] | None = None) -> AppStatus:
     """Detect install + running status for one app. Never launches anything."""
     spec = _SPECS_BY_KEY[key]
     installed_path = _resolve_glob(spec.path_globs)
-    pid = _find_process(spec.process_names)
+    pid = _find_process(spec.process_names, _running_processes() if running is None else running)
     return AppStatus(
         key=spec.key,
         display_name=spec.display_name,
@@ -234,5 +230,6 @@ def detect_app(key: str) -> AppStatus:
 
 
 def detect_all() -> list[AppStatus]:
-    """Detect every wrapped app. O(n * process count) - fine for a manual onboarding check, not for polling."""
-    return [detect_app(spec.key) for spec in APP_SPECS]
+    """Detect every wrapped app."""
+    running = _running_processes()
+    return [detect_app(spec.key, running) for spec in APP_SPECS]

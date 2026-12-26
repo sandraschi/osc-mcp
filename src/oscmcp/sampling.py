@@ -139,6 +139,8 @@ Return a JSON response with:
 
         from pythonosc.udp_client import SimpleUDPClient
 
+        from oscmcp.osc.client import OSCClient
+
         start_time = time.time()
         executed_messages = []
         errors = []
@@ -160,6 +162,7 @@ Return a JSON response with:
                         await asyncio.sleep(timing)
 
                     client.send_message(address, values)
+                    OSCClient.total_sent += 1
                     executed_messages.append(
                         {
                             "index": i,
