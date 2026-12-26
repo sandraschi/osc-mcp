@@ -1,6 +1,8 @@
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
-$RepoName = Split-Path -Leaf $Root
+$RepoName = "osc-mcp"  # not the folder name, which differs in a git worktree
+$Port = [regex]::Match((Get-Content "$PSScriptRoot\src\backend.rs" -Raw), 'BACKEND_PORT: u16 = (\d+)').Groups[1].Value
+if (-not $Port) { throw "BACKEND_PORT not found in native\src\backend.rs" }
 $Triple = "x86_64-pc-windows-msvc"
 $ResourceDir = "$PSScriptRoot\resources"
 $DevDir = "$PSScriptRoot\binaries"
@@ -26,8 +28,12 @@ foreach ($dir in $frontendDirs) {
             throw "TypeScript compilation failed - fix all errors before building NSIS installer"
         }
 
+        $env:VITE_API_BASE = "http://127.0.0.1:$Port"
         npm run build
-        if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
+        $buildExit = $LASTEXITCODE
+        Remove-Item Env:\VITE_API_BASE
+        if ($buildExit -ne 0) { throw "Frontend build failed" }
+        if (-not (Select-String -Path "dist\assets\*.js" -SimpleMatch "127.0.0.1:$Port" -Quiet)) { throw "Backend port $Port is not in the built frontend" }
         Pop-Location
         break
     }
@@ -69,6 +75,24 @@ if (Test-Path $specFile) {
 Write-Host "-> [3/4] Embedding backend..." -ForegroundColor Yellow
 $src = "$Root\dist\${RepoName}-backend.exe"
 if (-not (Test-Path $src)) { throw "Backend exe not found at $src - PyInstaller step failed" }
+
+Write-Host "  Smoke-testing frozen backend..." -ForegroundColor Yellow
+$probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$probe.Start(); $testPort = $probe.LocalEndpoint.Port; $probe.Stop()
+$crashLog = "$Root\dist\backend-smoke.log"
+$env:OSC_MCP_PORT = "$testPort"
+$testProc = Start-Process -FilePath $src -WindowStyle Hidden -PassThru -RedirectStandardError $crashLog
+Remove-Item Env:\OSC_MCP_PORT
+$tools = 0
+for ($i = 0; $i -lt 60 -and -not $testProc.HasExited; $i++) {
+    Start-Sleep -Milliseconds 500
+    try { $tools = (Invoke-RestMethod "http://127.0.0.1:$testPort/api/v1/diagnostics" -TimeoutSec 5).tool_count; break } catch { }
+}
+& taskkill.exe /F /T /PID $testProc.Id 2>&1 | Out-Null  # /T: the onefile child too
+if ($tools -lt 1) { throw "Frozen backend did not answer on port ${testPort}:`n$(Get-Content $crashLog -Raw)" }
+Remove-Item $crashLog -Force -ErrorAction SilentlyContinue
+Write-Host "  Frozen backend OK ($tools tools)" -ForegroundColor Green
+
 Copy-Item $src "$ResourceDir\${RepoName}-backend.exe" -Force
 Copy-Item $src "$DevDir\${RepoName}-backend-$Triple.exe" -Force
 Write-Host "  Backend exe: $((Get-Item $src).Length / 1MB) MB"
@@ -96,9 +120,10 @@ Pop-Location
 $distDir = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 $nsisDir = "$PSScriptRoot\target\release\bundle\nsis"
-if (Test-Path $nsisDir) { Copy-Item "$nsisDir\*-setup.exe" "$distDir\" -Force }
+$version = (Get-Content "$PSScriptRoot\tauri.conf.json" -Raw | ConvertFrom-Json).version
+Copy-Item "$nsisDir\*_${version}_*-setup.exe" "$distDir\$RepoName-$version-setup.exe" -Force
 $strayExe = "$PSScriptRoot\target\release\osc-mcp-backend.exe"
 if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned stray: $strayExe" -ForegroundColor DarkGray }
 
 Write-Host "=== Build complete ===" -ForegroundColor Green
-Write-Host "Ship: $nsisDir\*.exe"
+Write-Host "Ship: $distDir\$RepoName-$version-setup.exe"

@@ -37,8 +37,10 @@ for p in ['mcp', 'fastmcp', 'fastapi', 'uvicorn', 'pydantic', 'starlette', 'http
     except Exception:
         pass
 # Remove massive binary files from bundled packages
-SKIP = ['torch','playwright','bitsandbytes','llvmlite','pyarrow','pymupdf','grpc','numba','Cython','google','azure','boto3','botocore','matplotlib','PIL','pandas','scipy','sklearn','onnxruntime']
-a.binaries = [b for b in a.binaries if not any(s in b[0].lower() for s in SKIP)]
+# Matched against the top-level package only: a substring match on 'scipy' also removes
+# numpy's own numpy.libs/libscipy_openblas64_*.dll (TAURI_PRODUCTION_PITFALLS 16 #16).
+SKIP = {'torch','playwright','bitsandbytes','llvmlite','pyarrow','pymupdf','grpc','numba','cython','google','azure','boto3','botocore','matplotlib','pil','pandas','scipy','sklearn','onnxruntime'}
+a.binaries = [b for b in a.binaries if b[0].replace('\\', '/').split('/')[0].lower() not in SKIP]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, a.binaries, a.zipfiles, a.datas, name='osc-mcp-backend', debug=False, strip=False, upx=False, upx_exclude=[],
      runtime_tmpdir=None, console=False)

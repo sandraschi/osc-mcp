@@ -15,7 +15,10 @@ pub struct BackendProcess(pub Mutex<Option<Child>>);
 
 // -- PER-REPO: Customize these constants --
 const BACKEND_NAME: &str = "osc-mcp-backend.exe";
-const BACKEND_PORT: u16 = 10767;
+// Own port (osc-mcp-native in WEBAPP_PORTS.md), so the installed app runs beside the dev
+// stack on 10767. native/build.ps1 bakes this value into the frontend; the CSP in
+// tauri.conf.json and scripts/cua-nsis-config.json must match (tests/test_native_config.py).
+const BACKEND_PORT: u16 = 11332;
 const BACKEND_TAG: &str = "osc-mcp-backend-x86_64-pc-windows-msvc.exe";
 const ENV_PORT: &str = "OSC_MCP_PORT";
 const ENV_HOST: &str = "OSC_MCP_HOST";
@@ -82,8 +85,8 @@ pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {
 fn free_port(port: u16) -> bool {
     #[cfg(windows)]
     {
-        // Multi-layer kill: Stop-Process (same-user), taskkill (any user), port release,
-        // escalated kill (UAC), TIME_WAIT poll.
+        // Kills only this app's own processes by image name, never whatever happens to hold
+        // the port (TAURI_PRODUCTION_PITFALLS 15), then waits for the port to be released.
         let img_kill = format!(
             "Stop-Process -Name 'osc-mcp-backend' -Force -ErrorAction SilentlyContinue; \
              Get-Process -Name 'osc-mcp-native' -ErrorAction SilentlyContinue | Where-Object Id -ne __SELF_PID__ | Stop-Process -Force -ErrorAction SilentlyContinue; \
@@ -98,17 +101,8 @@ fn free_port(port: u16) -> bool {
             .stdout(Stdio::null()).stderr(Stdio::null())
             .status();
 
-        let port_kill = format!(
-            "Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue \
-            | ForEach-Object {{ taskkill /F /PID `$_.OwningProcess /T 2>$null }}"
-        );
-        let _ = Command::new("powershell.exe")
-            .args(["-NoProfile", "-Command", &port_kill])
-            .stdout(Stdio::null()).stderr(Stdio::null())
-            .status();
-
         let poll_script = format!(
-            "if (Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue) {{ 1 }} else {{ 0 }}"
+            "if (Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue) {{ 1 }} else {{ 0 }}"
         );
         for i in 0..10 {
             let output = Command::new("powershell.exe")
@@ -124,21 +118,6 @@ fn free_port(port: u16) -> bool {
                 let _ = Command::new("powershell.exe")
                     .args(["-NoProfile", "-Command", &img_kill])
                     .status();
-                let _ = Command::new("powershell.exe")
-                    .args(["-NoProfile", "-Command", &port_kill])
-                    .status();
-            }
-            if i == 15 {
-                let elevated = format!(
-                    "Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList \
-                     '-NoProfile -Command \"Stop-Process -Name osc-mcp-backend -Force -ErrorAction SilentlyContinue; \
-                     taskkill /F /IM osc-mcp-backend.exe /T 2>$null; \
-                     Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue | \
-                     ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}\"'"
-                );
-                let _ = Command::new("powershell.exe")
-                    .args(["-NoProfile", "-Command", &elevated])
-                    .status();
             }
             thread::sleep(Duration::from_secs(1));
         }
@@ -148,8 +127,19 @@ fn free_port(port: u16) -> bool {
     { true }
 }
 
-fn stop_managed_child(state: &BackendProcess) {
+/// Stops the backend with its whole process tree: the PyInstaller onefile exe is only a
+/// launcher, and killing it alone leaves the real server running.
+pub fn stop_managed_child(state: &BackendProcess) {
     if let Some(mut child) = state.0.lock().unwrap().take() {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &child.id().to_string()])
+                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                .stdout(Stdio::null()).stderr(Stdio::null())
+                .status();
+        }
         let _ = child.kill();
         let _ = child.wait();
     }
@@ -158,7 +148,7 @@ fn stop_managed_child(state: &BackendProcess) {
 pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, String> {
     stop_managed_child(state);
     if !free_port(BACKEND_PORT) {
-        let msg = format!("Could not free port {BACKEND_PORT} after 240s — TIME_WAIT not cleared");
+        let msg = format!("Port {BACKEND_PORT} is in use by another program");
         log_line(&app, &msg);
         return Err(msg);
     }

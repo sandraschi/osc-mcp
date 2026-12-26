@@ -3,7 +3,7 @@
     "install_dir": "%LOCALAPPDATA%\\OSC MCP",
     "operator_exe": "osc-mcp-native.exe",
     "backend_process_names": ["osc-mcp-native", "osc-mcp-backend"],
-    "backend_port": 10767,
+    "backend_port": 11332,
     "health_path": "/api/v1/health",
     "diagnostics_path": "/api/v1/diagnostics",
     "feature_smoke_path": "/api/v1/stats",
