@@ -27,6 +27,6 @@ def test_native_port_is_consistent_and_not_the_dev_port():
 
 
 def test_dashboard_takes_its_backend_address_from_one_place():
-    pages = (ROOT / "web_sota" / "src").rglob("*.ts*")
+    pages = [p for p in (ROOT / "web_sota" / "src").rglob("*") if p.suffix in {".ts", ".tsx"}]
     offenders = [p.name for p in pages if re.search(r"http://(localhost|127\.0\.0\.1):10767", p.read_text("utf-8"))]
     assert offenders == ["api.ts"]

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.describe("Dashboard SOTA", () => {
   test("hero + onboarding cue + KPIs render", async ({ page }) => {
-    await page.goto("http://127.0.0.1:10766/");
+    await page.goto("/");
     await expect(page.getByTestId("dashboard")).toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId("onboarding-cue")).toBeVisible();
     await expect(page.getByTestId("onboarding-cue")).toHaveAttribute(
@@ -18,7 +18,7 @@ test.describe("Dashboard SOTA", () => {
   });
 
   test("AppsOnboarding shows when backend replies", async ({ page }) => {
-    await page.goto("http://127.0.0.1:10766/");
+    await page.goto("/");
     // If backend is up, apps-onboarding appears; if not, MOCK banner appears — either is valid
     const onboarding = page.getByTestId("apps-onboarding");
     const mockBanner = page.getByTestId("mock-banner");
@@ -28,7 +28,7 @@ test.describe("Dashboard SOTA", () => {
   test("MOCK banner clears when backend healthy (deterministic: not asserted hard, just that one of them exists)", async ({
     page,
   }) => {
-    await page.goto("http://127.0.0.1:10766/");
+    await page.goto("/");
     await page.waitForTimeout(1500);
     const mockBanner = page.getByTestId("mock-banner");
     const appsOnboarding = page.getByTestId("apps-onboarding");
