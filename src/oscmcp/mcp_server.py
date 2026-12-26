@@ -11,6 +11,7 @@ graph entirely (osc-mcp quality-check, 2026-09-04).
 
 import asyncio
 import logging
+import math
 import socket
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +23,7 @@ from pythonosc.osc_message import OscMessage
 from pythonosc.osc_message_builder import OscMessageBuilder
 
 from .osc.client import OSCClient
+from .osc.playback import Playback
 from .osc.server import OSCMessage, OSCServer
 from .transport import run_server
 
@@ -38,6 +40,8 @@ osc_servers: dict[int, "OSCServer"] = {}
 osc_recordings: dict[str, list[dict[str, Any]]] = {}
 # Recordings in progress: name -> (server being recorded, its listener)
 _active_captures: dict[str, tuple[OSCServer, Callable[[OSCMessage], None]]] = {}
+# Looping playbacks running in the background, by recording name
+_active_playbacks: dict[str, Playback] = {}
 
 
 def _detach_recording(recording_name: str) -> bool:
@@ -1931,13 +1935,16 @@ async def osc_recorder_manager(
             - "start_recording" - Start recording OSC messages (requires recording_name, port)
             - "stop_recording" - Stop recording and save sequence
             - "list_recordings" - List all saved recordings
-            - "playback_recording" - Play back a recorded sequence
+            - "playback_recording" - Play back a recorded sequence with its original timing.
+              Returns when it has finished, or immediately when loop=True
+            - "stop_playback" - Stop a looping playback
             - "delete_recording" - Delete a saved recording
             - "get_recording_info" - Get details about a recording
         recording_name: Name for the recording (required for most operations)
-        port: OSC server port to record from (for start_recording)
-        playback_speed: Speed multiplier for playback (1.0 = normal speed)
-        loop: Whether to loop playback continuously
+        port: OSC server port to record from (for start_recording), or local port to send to
+            (for playback_recording, default 10001)
+        playback_speed: Speed multiplier for playback (1.0 = normal speed, must be above 0)
+        loop: Repeat in the background until stop_playback or delete_recording
         filter_address: Only record messages matching this OSC address pattern
 
     Returns:
@@ -2038,23 +2045,54 @@ async def osc_recorder_manager(
                 "message": f"Recording '{recording_name}' is empty",
             }
 
-        # Calculate timing and send messages
-        sent_count = 0
+        if not (math.isfinite(playback_speed) and playback_speed > 0):
+            return {"status": "error", "message": "playback_speed must be a finite number above 0"}
 
-        for msg in messages:
-            # Send the message (would need async scheduling for precise timing)
-            # For now, just send immediately
-            await send_osc("127.0.0.1", 10001, msg["address"], msg["args"])  # Default to VCV Rack
-            sent_count += 1
+        target_port = 10001 if port is None else port  # Default to VCV Rack
 
-        return {
-            "status": "success",
-            "message": f"Played back '{recording_name}' with {sent_count} messages",
+        async def send(address: str, args: list[Any]) -> dict[str, Any]:
+            return await send_osc("127.0.0.1", target_port, address, args)
+
+        previous = _active_playbacks.pop(recording_name, None)
+        if previous:
+            await previous.stop()
+
+        playback = Playback(messages, send, speed=playback_speed, loop=loop)
+        details = {
             "recording_name": recording_name,
-            "messages_sent": sent_count,
+            "port": target_port,
             "playback_speed": playback_speed,
             "looping": loop,
         }
+        if loop:
+            _active_playbacks[recording_name] = playback
+            playback.start()
+            return {
+                "status": "success",
+                "message": f"Looping '{recording_name}' until stop_playback",
+                **details,
+            }
+
+        await playback.run()
+        details["messages_sent"] = playback.messages_sent
+        if playback.error:
+            return {"status": "error", "message": f"Playback stopped: {playback.error}", **details}
+        return {
+            "status": "success",
+            "message": f"Played back '{recording_name}' with {playback.messages_sent} messages",
+            **details,
+        }
+
+    if operation == "stop_playback":
+        looping = _active_playbacks.pop(recording_name, None) if recording_name else None
+        if looping is None:
+            return {"status": "error", "message": f"Recording '{recording_name}' is not looping"}
+
+        await looping.stop()
+        result: dict[str, Any] = {"recording_name": recording_name, "messages_sent": looping.messages_sent}
+        if looping.error:
+            return {"status": "error", "message": f"Playback had already stopped: {looping.error}", **result}
+        return {"status": "success", "message": f"Stopped looping '{recording_name}'", **result}
 
     if operation == "delete_recording":
         if recording_name is None:
@@ -2070,6 +2108,9 @@ async def osc_recorder_manager(
             }
 
         _detach_recording(recording_name)
+        playing = _active_playbacks.pop(recording_name, None)
+        if playing:
+            await playing.stop()
         del osc_recordings[recording_name]
         return {
             "status": "success",
