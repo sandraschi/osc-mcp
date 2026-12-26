@@ -124,3 +124,7 @@ dev = [
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/*" = ["B007", "S310", "S603", "S607", "B905", "E722", "F841"]
+
+# run_server.py puts src/ on the path; uv only has to install the dependencies
+[tool.uv]
+package = false

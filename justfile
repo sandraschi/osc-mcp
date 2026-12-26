@@ -60,8 +60,7 @@ gates-green: lint types
 build-native:
     Set-Location '{{justfile_directory()}}\native'; $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; .\build.ps1
 
-# MCPB pack via fleet.just (`just mcpb-pack` → mcpb/pack.ps1: wipe+recopy, validate, pack).
-# (Retired scripts/mcpb-pack.ps1: staged only, left pack/validate manual.)
+# MCPB pack: `just mcpb-pack` (fleet.just) runs scripts/mcpb-pack.ps1, which calls mcpb/pack.ps1.
 
 # E2E Playwright tests
 e2e:
