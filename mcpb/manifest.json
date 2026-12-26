@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.2",
   "name": "osc-mcp",
-  "version": "0.3.3",
+  "version": "0.3.5",
   "description": "FastMCP 3.4 Open Sound Control server \u2014 bidirectional OSC, MIDI-to-OSC bridge, OSCQuery/Zeroconf discovery, reactive triggers, Arazzo workflows, and per-app managers for Ableton Live (via AbletonOSC), TouchDesigner, VRChat, VCV Rack (via OSCelot), SuperCollider, Max/MSP, Resolume, QLab, Pure Data, OBS Studio WebSockets.",
   "author": {
     "name": "sandraschi"
