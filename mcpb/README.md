@@ -89,7 +89,11 @@ workflow rather than mixing them for the same port/session.
 
 ## Dashboard
 
-SOTA web interface at `http://localhost:10766` — real-time OSC monitoring, application-specific controllers, integrated chat for natural language command orchestration.
+Web interface at `http://localhost:10766`: status of the supported apps, application-specific controllers, tool runner, activity log, and a chat with a local model.
+
+Start it with `.\start.ps1`. The chat needs Ollama or LM Studio (choose the model in Settings); it answers questions but does not send OSC. To control apps in natural language, connect an MCP client such as Claude Desktop.
+
+The installed desktop app contains its own backend on port 11332, so it can run at the same time as the dashboard from a source checkout.
 
 **Keyboard shortcuts:** Ctrl+L → Logs, Ctrl+H → Help, Ctrl+K → Tools, Ctrl+Scroll → Zoom
 

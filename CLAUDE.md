@@ -24,7 +24,7 @@ just gates-green   # lint + typecheck
 ```
 
 ## Standards
-- Ports: BE :10767, FE :10766 (WEBAPP_PORTS.md)
+- Ports: BE :10767, FE :10766; installed app :11332 (WEBAPP_PORTS.md)
 - All tools return `{"success": bool, "message": str, "data": ...}`
 - Use `Annotated[T, Field(description="...")]` for params (no Args: blocks)
 - Prefab UI for list/status/stats tools via `@mcp.tool(app=True)`

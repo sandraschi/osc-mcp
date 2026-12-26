@@ -4,16 +4,16 @@ A high-performance, visually rich monitoring and control interface for the OSC-M
 
 ## 🚀 Status: Verified Production Ready
 
-The dashboard has been fully restored and verified as of **2026-04-02**. 
+The dashboard has been fully restored and verified as of **2026-04-02**.
 - **Build Status**: ✅ PASS (1833 modules)
 - **SOTA Compliance**: v13.1
 - **Performance**: <100ms latency for OSC status updates
 
 ## 🛠️ Features
 
-- **Real-Time Monitoring**: Live feed of all sent and received OSC messages.
+- **Status**: which supported apps are running, messages sent, uptime, and an activity log.
 - **App Orchestration**: Specialized control pages for Ableton, TouchDesigner, VRChat, Max/MSP, and SuperCollider.
-- **LLM Chat Integration**: Direct natural language orchestration via the built-in chat interface.
+- **LLM Chat**: questions to a local Ollama or LM Studio model. It does not send OSC.
 - **Fleet Discovery**: Automatic registration with the central MCP fleet manifest.
 
 ## 🏃 Running the Dashboard
@@ -40,7 +40,8 @@ npm run dev
 ## 🌐 Port Allocation
 
 - **Frontend**: `10766`
-- **Backend**: `10767`
+- **Backend**: `10767` (another address: set `VITE_API_BASE` when building)
+- **Installed app**: `11332`
 
 ## 📦 Production Build
 

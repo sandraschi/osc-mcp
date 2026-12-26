@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-12-26
+
+### Added
+- **Dashboard chat**: `/api/v1/llm/chat` and `/api/v1/llm/providers` connect the Chat and Settings pages to a local Ollama or LM Studio. The chat answers questions; it does not send OSC or run tools.
+- **`osc_recorder_manager`**: `stop_playback` operation.
+
+### Changed
+- **Installed app uses its own backend port 11332** (was 10767), so it runs beside the dev stack instead of stopping it.
+- **`/api/v1/stats`** reports measured values: which supported apps are running or installed, messages sent, uptime and the real port. It returned fixed placeholders. The dashboard overview and Status page show these values; the Status page was hardcoded.
+- One version number everywhere (`tests/test_api_llm_and_stats.py` checks it).
+
+### Fixed
+- **Installed app**: closing it left the backend server running, because only the PyInstaller launcher was stopped. Reopening it soon after closing could fail with the port reported as busy. It no longer kills an unrelated program that holds its port.
+- **App control pages** (Ableton, Max/MSP, SuperCollider, TouchDesigner, VCV Rack, VRChat, Control): showed the API envelope or nothing instead of the tool's result; four of them could not reach the backend in the installed app. Setting an OSCQuery parameter on the Control page passed a wrong argument name.
+- **Community Patches** images and the API docs page were blocked by the installed app's content security policy.
+- **`start_osc_server`**: UDP messages were silently dropped because the dispatcher had no default handler; they now reach the buffer tools (`get_received_messages`, `get_latest_message`, `get_osc_server_stats`).
+- **`osc_recorder_manager`**: `start_recording` acknowledged but captured nothing. It now records from the running server until `stop_recording`, honouring `filter_address` (substring match). Stopping a recording that is not in progress is an error.
+- **`get_midi_ports`**: return annotation did not match the returned dict, so validating MCP clients rejected every call.
+- **`fleet-start.config.ps1`**: started `web_sota/backend/server.py` (health and logs only), leaving every `/api/v1` dashboard call a 404. Now starts `oscmcp.api.main:app`. The unused stub is removed; its activity log moved to `src/oscmcp/activity_log.py`.
+- **`start.ps1`**: ran `python -m oscmcp`, which serves stdio and never opened the backend port. Now runs `run_server.py`.
+
+- **`osc_recorder_manager` playback**: sent everything at once to port 10001 and ignored `playback_speed` and `loop`. Playback now keeps the recorded timing scaled by `playback_speed`, sends to `port` (default 10001), and `loop` repeats in the background until the new `stop_playback` operation.
+- **Logs page**: `/api/logs` (query, stats, export, clear) is now served by the real backend and records server start and dashboard tool calls. Tail mode refreshes the page instead of appending duplicates.
+- **MCPB bundle** did not start in Claude Desktop: its manifest used `${PWD}`, which is not expanded.
+- **Prompt examples** shipped with the bundle: 26 used operations or arguments the tools reject. `tests/test_prompt_examples.py` checks them.
+- **Docs**: install and troubleshooting steps named commands that do not exist (`just web`, `just kill-all`) or do not start the dashboard backend (`oscmcp.server:app`).
+
+### Security
+- Updated all Python and npm dependencies with known vulnerabilities, including the new majors `cryptography` 51, `filelock` 4 and `setuptools` 84. `pip-audit` and `npm audit` report none (2026-12-26).
+
 ## [0.3.3] — 2026-09-05
 
 ### Fixed
@@ -24,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`supercollider_manager`**: added `create_group`/`free_group` (`/g_new`/`/g_freeAll`, real and documented, previously unexposed) and `status` - a real, bidirectional `/status` <-> `/status.reply` query, the one genuinely two-way operation across every app-manager in this fleet besides QLab/obs-websocket. Implemented via a dedicated request/reply UDP socket (`_query_scsynth_status`, run in a thread), not the shared fire-and-forget `send_osc` helper. Live-verified against a real running `scsynth.exe` 3.14.1: real synth/group/ugen/CPU/sample-rate telemetry, including genuine sample-rate clock drift (48020.65 Hz actual vs 48000 Hz nominal) that couldn't be faked. Rebuilt `web_sota/src/pages/supercollider.tsx` with tabs (Synth Control / Groups / Server Status / Setup), the Server Status tab showing this real telemetry with a Refresh button instead of a static placeholder.
 - **`src/oscmcp/patchstorage_client.py`**, **`api/v1/endpoints/patchstorage.py`**, **`web_sota/src/pages/community-patches.tsx`**: a "Community Patches" page browsing the real Patchstorage.com Beta REST API (`https://patchstorage.com/api/beta/patches` - live-verified, no auth needed to read). Thin proxy, no local sync/cache step like the VCV Library page needs, since Patchstorage already does server-side search/filter/sort/pagination. Covers all 92 platforms it hosts (VCV Rack, SuperCollider, Max for Live, TouchOSC, Bitwig, and 88 others) via a platform dropdown, defaulting to VCV Rack; sortable by newest/most liked/most downloaded/most viewed. Cards link out to the real Patchstorage page to download, matching the VCV Library page's click-through pattern.
 - **`src/oscmcp/vcv_library.py`**, **`api/v1/endpoints/vcv_library.py`**, **`web_sota/src/pages/vcv-library.tsx`**: a "VCV Module Library" catalog page — scrapes the official `library.vcvrack.com` (fully server-rendered HTML with real query-string filters, no login needed to browse) into a local SQLite cache, exposed via search/brand/license filters and its own sidebar page, separate from onboarding. Full catalog: 4,468 modules, 345 brands. Popularity/last-updated/license are only on individual detail pages (not the bulk listing) - `fetch_module_detail()` fetches one on demand rather than eagerly fetching all ~4,500.
 - **`src/oscmcp/vcv_patch_builder.py`**, **`src/oscmcp/vcv_presets.py`**: generates real, loadable `.vcv` patch files - modules *and* cables - entirely as JSON, no GUI automation. Port indices (undocumented anywhere except each module's own C++ `InputIds`/`OutputIds` enum) were extracted from real source (Fundamental, Bogaudio, VCV Core on GitHub) via `scripts/vcv_port_schema_extract.py`, covering 18 modules including SEQ3 (a free-running 3-lane step sequencer). Seven presets included, from a minimal 3-module FM bell to `grand_generative_patch` - a fully self-playing, no-MIDI 19-module/23-cable patch combining a SEQ3-driven 3-voice arpeggio (with a detuned unison double via an 8vert attenuverter), a free-running noise/LFO percussion layer, and a Scope tap on the final mix. Live-verified: every new preset loaded in a real running VCV Rack with all cables correctly wired, zero errors, and (for the flagship) a live moving waveform on the Scope confirming real audio flow - two wrong guesses at the patch's Y-axis row-spacing unit (15, then 380) were both caught by reading back a real Rack save rather than shipping either.
@@ -33,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **10 per-app skills** (`skills/{app}-expert/SKILL.md` for Ableton, VCV Rack, TouchDesigner, VRChat, SuperCollider, Max/MSP, Resolume, QLab, Pure Data, OBS), registered in `api/v1/endpoints/skills.py`'s manifest alongside the existing generic `osc-mcp-expert`. Each was researched against real primary sources (official docs, GitHub repos of any bridge/plugin involved) rather than written from memory - the research directly caught several real bugs (see Fixed below), confirming the fleet's own generic skill had been shipping fabricated port/address info.
 
 ### Fixed
+- **`web_sota/src/pages/supercollider.tsx`**: the "Set Node Controls" amp/freq sliders called a fictional `set_node_parameter` operation with a `parameter` kwarg - the real operation is `set_control` with `control_name`, predates this session's changes. Also fixed a `data.content`-vs-`data.result.content` response-unwrapping bug shared with `ableton.tsx`/`maxmsp.tsx`/`touchdesigner.tsx`/`vrchat.tsx` (cosmetic-only there - it only made the Command Output panel show the raw double-wrapped envelope instead of the clean result - but blocking here, since the new Server Status tab needs the unwrapped fields).
+- **`vcvrack.tsx`**: "Play"/"Stop" called `vcv_manager("start_transport"/"stop_transport")` and "Setup Organ Patch" called `vcv_manager("setup_organ")` - none of these are real operations, and the first two are structurally impossible (VCV Rack has no global transport concept; OSCelot has no broadcast address). Removed, replaced with a real preset-download depot (new `api/v1/endpoints/vcv_presets.py`) and the tool's actual `set_parameter`/`trigger`/`sync_reaper_tempo` operations, which had no UI at all before.
+- **`ableton_manager`**'s webapp page: "Record" and "Scene Launch" called `record`/`launch_scene`, operations that never existed server-side at all. Added real `trigger_record`/`fire_scene` operations (`/live/song/trigger_session_record`, `/live/scene/fire`) plus `stop_all_clips`/`tap_tempo`/`stop_clip`/`set_mute`/`set_solo`, and fixed `set_tempo`/`set_volume`/`set_pan`'s stale parameter names left over from the action->operation rename.
 - **`audio_workflow_manager`/`music_loader_manager` REAPER calls**: `sync_tempo_all` and the Bach-organ setup step both sent a raw BPM number to bare `/tempo`, which per REAPER's own default OSC pattern config is *normalized* 0.0-1.0, not a BPM value - fixed to `/tempo/raw`. `reset_all` sent `/rewind` with no argument to mean "reset to start," but `/rewind` is a hold-to-rewind gesture (needs an explicit 1/0), not a seek - fixed to trigger REAPER's real "Transport: Go to start of project" action via its generic `/action <command_id>` mechanism (id `40042`, confirmed against REAPER's own action list). `/play`, `/stop`, and `/track/1/volume` were already correct.
 - **`ableton_manager`**: `play`, `stop`, and `set_tempo` sent `/live/play`, `/live/stop`, `/live/tempo` - none of which exist anywhere in AbletonOSC's real, documented address space (confirmed by literal-string search of its README). Fixed to the real addresses: `/live/song/start_playing`, `/live/song/stop_playing`, `/live/song/set/tempo`.
 - **`resolume_manager`**: `set_bpm` sent `/transport/tempo`, which appears nowhere in Resolume's own shipped OSC list. Fixed to `/composition/tempocontroller/tempo`.

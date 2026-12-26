@@ -1,5 +1,25 @@
 # BUILD_LOG — osc-mcp
 
+## 2026-12-26 - 0.3.5 NSIS installer and MCPB bundle
+
+Built: `dist/osc-mcp-0.3.5-setup.exe` (50 MB) and `dist/osc-mcp-v0.3.5.mcpb` (0.5 MB). Neither is signed or published.
+
+Bugs found and fixed:
+
+- **Backend kept running after the app closed.** `backend.rs` killed only the PyInstaller onefile launcher; the server is its child. Now `taskkill /F /T` on the process tree.
+- **Installed app shared port 10767 with the dev stack** and killed whatever held it. Now 11332, and nothing it did not start is killed.
+- **`build.ps1` had no smoke test.** It now starts the frozen backend on a free port and requires tools in `/api/v1/diagnostics` before packaging.
+- **The MCPB bundle could not start in Claude Desktop** (BUG-110): `${PWD}` in the manifest is not expanded. Now `${__dirname}`, with `[tool.uv] package = false`.
+- **`scripts/mcpb-pack.ps1` hung**: importing `mcpb/run_server.py` started the server. It now has a `__main__` guard, and the script calls `mcpb/pack.ps1`.
+
+Checked:
+
+- The release exe and its `resources` folder, copied to a temporary folder: backend up on 127.0.0.1:11332 only, all main pages load, Community Patches images load, closing leaves no process, an immediate second start works.
+- The bundle, unpacked and started with its own manifest command: 47 tools, and an OSC record and playback round trip.
+- Backend start took 56 to 74 s with the CPU at 99% from other builds. The app waits up to about 2 minutes.
+
+Not checked: running the installer itself. `scripts/cua-smoke.py` uninstalls at the end and would remove the installed copy on this PC.
+
 ## 2026-09-05 (later) — 0.3.3 first actual NSIS build — 4 real bugs found and fixed
 
 The hygiene pass below claimed `build.ps1` was "already fleet-SOTA" but that was

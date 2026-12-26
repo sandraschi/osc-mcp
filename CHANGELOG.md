@@ -5,9 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-26
+## [0.3.5] - 2026-12-26
+
+### Added
+- **Dashboard chat**: `/api/v1/llm/chat` and `/api/v1/llm/providers` connect the Chat and Settings pages to a local Ollama or LM Studio. The chat answers questions; it does not send OSC or run tools.
+- **`osc_recorder_manager`**: `stop_playback` operation.
+
+### Changed
+- **Installed app uses its own backend port 11332** (was 10767), so it runs beside the dev stack instead of stopping it.
+- **`/api/v1/stats`** reports measured values: which supported apps are running or installed, messages sent, uptime and the real port. It returned fixed placeholders. The dashboard overview and Status page show these values; the Status page was hardcoded.
+- One version number everywhere (`tests/test_api_llm_and_stats.py` checks it).
 
 ### Fixed
+- **Installed app**: closing it left the backend server running, because only the PyInstaller launcher was stopped. Reopening it soon after closing could fail with the port reported as busy. It no longer kills an unrelated program that holds its port.
+- **App control pages** (Ableton, Max/MSP, SuperCollider, TouchDesigner, VCV Rack, VRChat, Control): showed the API envelope or nothing instead of the tool's result; four of them could not reach the backend in the installed app. Setting an OSCQuery parameter on the Control page passed a wrong argument name.
+- **Community Patches** images and the API docs page were blocked by the installed app's content security policy.
 - **`start_osc_server`**: UDP messages were silently dropped because the dispatcher had no default handler; they now reach the buffer tools (`get_received_messages`, `get_latest_message`, `get_osc_server_stats`).
 - **`osc_recorder_manager`**: `start_recording` acknowledged but captured nothing. It now records from the running server until `stop_recording`, honouring `filter_address` (substring match). Stopping a recording that is not in progress is an error.
 - **`get_midi_ports`**: return annotation did not match the returned dict, so validating MCP clients rejected every call.
@@ -16,9 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`osc_recorder_manager` playback**: sent everything at once to port 10001 and ignored `playback_speed` and `loop`. Playback now keeps the recorded timing scaled by `playback_speed`, sends to `port` (default 10001), and `loop` repeats in the background until the new `stop_playback` operation.
 - **Logs page**: `/api/logs` (query, stats, export, clear) is now served by the real backend and records server start and dashboard tool calls. Tail mode refreshes the page instead of appending duplicates.
+- **MCPB bundle** did not start in Claude Desktop: its manifest used `${PWD}`, which is not expanded.
+- **Prompt examples** shipped with the bundle: 26 used operations or arguments the tools reject. `tests/test_prompt_examples.py` checks them.
+- **Docs**: install and troubleshooting steps named commands that do not exist (`just web`, `just kill-all`) or do not start the dashboard backend (`oscmcp.server:app`).
 
 ### Security
-- Updated vulnerable Python and npm dependencies within their current major versions. Fixes for `cryptography`, `filelock` and `setuptools` need a new major and are still open.
+- Updated all Python and npm dependencies with known vulnerabilities, including the new majors `cryptography` 51, `filelock` 4 and `setuptools` 84. `pip-audit` and `npm audit` report none (2026-12-26).
 
 ## [0.3.3] — 2026-09-05
 
