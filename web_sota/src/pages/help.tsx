@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import { API_BASE } from "../lib/api";
 
 type Tab =
   | "overview"
@@ -116,7 +117,7 @@ const APP_CONTENT: Record<
     title: "Control Surface",
     desc: "Central OSC control and monitoring — generic OSC send/receive, MIDI CC, system-wide parameter mapping.",
     addr: "127.0.0.1",
-    port: 10767,
+    port: Number(new URL(API_BASE).port),
     notes: [
       "Use the Control page for manual OSC/MIDI message dispatch",
       "Monitor live OSC traffic in the Visualizer",
@@ -125,13 +126,13 @@ const APP_CONTENT: Record<
   },
   chat: {
     title: "Chat Orchestrator",
-    desc: "Natural language OSC automation — describe what you want in plain English and the MCP sampling engine plans and executes the OSC sequence.",
+    desc: "Ask a local model (Ollama or LM Studio, chosen in Settings) about patches and routing. The chat only answers; it does not send OSC.",
     addr: "127.0.0.1",
-    port: 10767,
+    port: Number(new URL(API_BASE).port),
     notes: [
-      "Example: 'fade volume to 0 over 3 seconds' generates an OSC workflow",
-      "Multi-step workflows validated before execution",
-      "Requires a sampling-capable MCP client (Claude Desktop, Cursor)",
+      "Needs Ollama or LM Studio running on this PC",
+      "To act on an answer, use the Tools or Control page",
+      "For natural language control, connect an MCP client (Claude Desktop, Cursor)",
     ],
   },
 };
@@ -240,10 +241,8 @@ export function Help() {
           <Card className="border-slate-800 bg-slate-950/50">
             <CardContent className="p-4">
               <p className="text-xs text-slate-500">
-                Backend must be running on port 10767. Start with{" "}
-                <code className="text-blue-400">
-                  uv run python -m oscmcp --http --port 10767
-                </code>
+                Backend address: {API_BASE}. In a source checkout, start it with{" "}
+                <code className="text-blue-400">.\start.ps1</code>
               </p>
             </CardContent>
           </Card>

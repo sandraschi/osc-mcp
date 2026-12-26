@@ -18,39 +18,38 @@ function LLMSettings() {
   const [selectedProvider, setSelectedProvider] = useState("ollama");
   const [selectedModel, setSelectedModel] = useState("");
   useEffect(() => {
-    fetch(`${API_BASE}/api/llm/providers`)
+    fetch(`${API_BASE}/api/v1/llm/providers`)
       .then((r) => r.json())
       .then((d) => {
         setProviders(d);
         const savedP = localStorage.getItem("llm_provider") || "ollama";
         const savedM = localStorage.getItem("llm_model") || "";
         setSelectedProvider(savedP);
-        const models = d[savedP === "ollama" ? "ollama" : "lm_studio"] || [];
+        const models = d[savedP] || [];
         setSelectedModel(
           savedM && models.some((m: { name: string }) => m.name === savedM)
             ? savedM
             : models[0]?.name || "",
         );
       })
-      .catch(() => {
-        setProviders({ ollama: [{ name: "llama3.2:3b" }] });
-        setSelectedModel(localStorage.getItem("llm_model") || "llama3.2:3b");
-      });
+      .catch(() => setProviders({}));
   }, []);
   const save = (p: string, m: string) => {
     localStorage.setItem("llm_provider", p);
     localStorage.setItem("llm_model", m);
   };
-  const models =
-    providers[selectedProvider === "ollama" ? "ollama" : "lm_studio"] || [];
+  const models = providers[selectedProvider] || [];
   return (
     <div className="space-y-3">
       <select
         className="h-9 w-full rounded-md border border-slate-700 bg-slate-900 px-3 text-sm text-slate-200"
         value={selectedProvider}
         onChange={(e) => {
-          setSelectedProvider(e.target.value);
-          save(e.target.value, "");
+          const provider = e.target.value;
+          const first = providers[provider]?.[0]?.name || "";
+          setSelectedProvider(provider);
+          setSelectedModel(first);
+          save(provider, first);
         }}
       >
         <option value="ollama">Ollama</option>
@@ -70,11 +69,27 @@ function LLMSettings() {
           </option>
         ))}
       </select>
+      {models.length === 0 && (
+        <p className="text-xs text-amber-400">
+          No models found. Start the selected engine and reload this page.
+        </p>
+      )}
     </div>
   );
 }
 
 export function Settings() {
+  const [connection, setConnection] = useState("");
+  const testConnection = async () => {
+    setConnection("Testing...");
+    try {
+      const r = await fetch(`${API_BASE}/api/v1/health`);
+      const d = await r.json();
+      setConnection(`Connected, version ${d.version}`);
+    } catch (e) {
+      setConnection(`Failed: ${e instanceof Error ? e.message : e}`);
+    }
+  };
   return (
     <div className="space-y-6">
       <div>
@@ -113,15 +128,20 @@ export function Settings() {
               <Label className="text-slate-300">Backend API URL</Label>
               <Input
                 className="bg-slate-900 border-slate-800 text-slate-100 placeholder:text-slate-400"
-                defaultValue="http://localhost:10767"
+                value={API_BASE}
+                readOnly
               />
             </div>
-            <Button
-              variant="outline"
-              className="border-slate-800 text-slate-300 hover:bg-slate-800"
-            >
-              Test Connection
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                className="border-slate-800 text-slate-300 hover:bg-slate-800"
+                onClick={testConnection}
+              >
+                Test Connection
+              </Button>
+              <span className="text-sm text-slate-400">{connection}</span>
+            </div>
           </CardContent>
         </Card>
 

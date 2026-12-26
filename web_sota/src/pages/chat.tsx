@@ -41,6 +41,10 @@ const PERSONALITIES: Record<string, string> = {
   Custom: "You are a helpful OSC assistant.",
 };
 
+// The chat only relays text to a local model, so it must not claim to have acted
+const NO_TOOLS =
+  "You cannot send OSC or run tools from this chat. Never claim that you did; explain which osc-mcp tool or dashboard page to use.";
+
 const EXAMPLE_PROMPTS = [
   "Send an OSC message to port 9000",
   "Start an OSC listener",
@@ -139,14 +143,17 @@ export function Chat() {
     try {
       const personalityPrompt =
         PERSONALITIES[personality] || PERSONALITIES["Vitesse (Fast/Direct)"];
+      const role = `${personalityPrompt} ${NO_TOOLS}`;
       const systemContent = skillLoaded
-        ? `${skillLoaded}\n\n---\n\n## Role\n${personalityPrompt}`
-        : personalityPrompt;
+        ? `${skillLoaded}\n\n---\n\n## Role\n${role}`
+        : role;
 
       const r = await fetch(`${API_BASE}/api/v1/llm/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          provider: localStorage.getItem("llm_provider") || "ollama",
+          model: localStorage.getItem("llm_model") || null,
           messages: [
             { role: "system", content: systemContent },
             ...updated.map(({ role, content }) => ({ role, content })),
@@ -160,7 +167,8 @@ export function Chat() {
         reply =
           data.response || data.message || data.content || JSON.stringify(data);
       } else {
-        reply = `Error: HTTP ${r.status} — ${r.statusText}`;
+        const detail = (await r.json().catch(() => null))?.detail;
+        reply = `Error: ${detail || `HTTP ${r.status}`}`;
       }
 
       const assistantMsg: Message = {
@@ -219,7 +227,7 @@ export function Chat() {
             Chat Orchestrator
           </h2>
           <p className="text-slate-400">
-            Natural language patch and signal routing control
+            Ask a local model about patches and signal routing
           </p>
         </div>
         <div className="flex items-center gap-2">

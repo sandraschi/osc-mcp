@@ -13,15 +13,9 @@ import {
 import { useEffect, useState } from "react";
 import { AppsOnboarding } from "@/components/AppsOnboarding";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { API_BASE } from "../lib/api";
+import { API_BASE, type Stats } from "../lib/api";
 
 type Health = { status: string; server: string; version: string };
-type Stats = {
-  targets: Record<string, { status: string; port: number }>;
-  messages_sent: number;
-  uptime_seconds: number;
-  backend_port: number;
-};
 
 const TARGET_ICONS: Record<string, React.ElementType> = {
   ableton: Music,
@@ -30,6 +24,12 @@ const TARGET_ICONS: Record<string, React.ElementType> = {
   maxmsp: Radio,
   supercollider: Beaker,
   vcvrack: Guitar,
+};
+
+const TARGET_DOTS = {
+  running: "bg-emerald-500",
+  installed: "bg-amber-500",
+  not_installed: "bg-slate-600",
 };
 
 const BACKOFF_INTERVALS = [1, 2, 4, 8, 16];
@@ -43,6 +43,7 @@ export function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     let attempt = 0;
+    let timer: ReturnType<typeof setTimeout>;
 
     const fetchHealth = async () => {
       try {
@@ -55,6 +56,8 @@ export function Dashboard() {
           setStats(s);
           setBackendOk(true);
           setErr(null);
+          attempt = 0;
+          timer = setTimeout(fetchHealth, 10_000);
         }
       } catch (e) {
         if (!cancelled) {
@@ -64,7 +67,7 @@ export function Dashboard() {
             BACKOFF_INTERVALS[Math.min(attempt, BACKOFF_INTERVALS.length - 1)] *
             1000;
           attempt++;
-          setTimeout(fetchHealth, delay);
+          timer = setTimeout(fetchHealth, delay);
         }
       }
     };
@@ -72,14 +75,13 @@ export function Dashboard() {
     fetchHealth();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, []);
 
   const targetCount = stats ? Object.keys(stats.targets).length : 0;
-  const onlineTargets = stats
-    ? Object.values(stats.targets).filter(
-        (t) => t.status === "online" || t.status === "unknown",
-      ).length
+  const runningTargets = stats
+    ? Object.values(stats.targets).filter((t) => t.status === "running").length
     : 0;
   const uptime = stats ? `${Math.floor(stats.uptime_seconds / 60)}m` : "--";
   const messages = stats?.messages_sent ?? 0;
@@ -100,7 +102,7 @@ export function Dashboard() {
             Universal OSC bridge with MCP tools, real-time routing, and
             multi-target orchestration. Route messages between AI agents and any
             OSC-capable target — DAWs, VJ software, game engines, and modular
-            synthesizers — through a single backend on port 10767.
+            synthesizers - through a single backend.
           </p>
           <div className="flex gap-4 mt-4 text-xs text-slate-500">
             <span>{health?.version ?? "--"}</span>
@@ -157,15 +159,17 @@ export function Dashboard() {
         >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-slate-200">
-              Available Targets
+              Running Targets
             </CardTitle>
             <Radio className="h-4 w-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-white">
-              {onlineTargets}/{targetCount}
+              {runningTargets}/{targetCount}
             </div>
-            <p className="text-xs text-slate-400">OSC endpoints configured</p>
+            <p className="text-xs text-slate-400">
+              Supported apps running on this PC
+            </p>
           </CardContent>
         </Card>
 
@@ -183,7 +187,7 @@ export function Dashboard() {
             <div className="text-2xl font-bold text-white">
               {messages.toLocaleString()}
             </div>
-            <p className="text-xs text-slate-400">Since last reset</p>
+            <p className="text-xs text-slate-400">Since backend start</p>
           </CardContent>
         </Card>
 
@@ -218,7 +222,7 @@ export function Dashboard() {
               {health?.status === "ok" ? "Connected" : "Offline"}
             </div>
             <p className="text-xs text-slate-400">
-              Port {stats?.backend_port ?? 10767}
+              Port {stats?.backend_port ?? "--"}
             </p>
           </CardContent>
         </Card>
@@ -248,8 +252,6 @@ export function Dashboard() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {Object.entries(stats.targets).map(([name, target]) => {
                 const Icon = TARGET_ICONS[name] || Box;
-                const isOnline =
-                  target.status === "online" || target.status === "unknown";
                 return (
                   <div
                     key={name}
@@ -260,10 +262,13 @@ export function Dashboard() {
                       <p className="text-sm font-medium text-white capitalize">
                         {name}
                       </p>
-                      <p className="text-xs text-slate-500">:{target.port}</p>
+                      <p className="text-xs text-slate-500">
+                        {target.status.replace("_", " ")}
+                        {target.port ? ` · :${target.port}` : ""}
+                      </p>
                     </div>
                     <span
-                      className={`h-2 w-2 rounded-full shrink-0 ${isOnline ? "bg-emerald-500" : "bg-red-500"}`}
+                      className={`h-2 w-2 rounded-full shrink-0 ${TARGET_DOTS[target.status]}`}
                     />
                   </div>
                 );
@@ -276,10 +281,7 @@ export function Dashboard() {
       {err && (
         <Card className="border-red-800/50 bg-red-950/20">
           <CardContent className="p-4 text-xs text-red-400">
-            API: {err} — start backend on port 10767 via{" "}
-            <code className="text-red-300">
-              uv run python -m oscmcp --http --port 10767
-            </code>
+            Backend not reachable at {API_BASE}: {err}
           </CardContent>
         </Card>
       )}
