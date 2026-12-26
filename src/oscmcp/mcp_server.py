@@ -12,6 +12,7 @@ graph entirely (osc-mcp quality-check, 2026-09-04).
 import asyncio
 import logging
 import socket
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ from pythonosc.osc_message import OscMessage
 from pythonosc.osc_message_builder import OscMessageBuilder
 
 from .osc.client import OSCClient
-from .osc.server import OSCServer
+from .osc.server import OSCMessage, OSCServer
 from .transport import run_server
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,18 @@ osc_servers: dict[int, "OSCServer"] = {}
 
 # OSC Recording system
 osc_recordings: dict[str, list[dict[str, Any]]] = {}
+# Recordings in progress: name -> (server being recorded, its listener)
+_active_captures: dict[str, tuple[OSCServer, Callable[[OSCMessage], None]]] = {}
+
+
+def _detach_recording(recording_name: str) -> bool:
+    """Stop capturing into a recording. Returns False if it was not in progress."""
+    active = _active_captures.pop(recording_name, None)
+    if active is None:
+        return False
+    osc_server_instance, listener = active
+    osc_server_instance.message_listeners.remove(listener)
+    return True
 
 
 # Pydantic models for input validation (FastMCP 2.13)
@@ -1944,11 +1957,19 @@ async def osc_recorder_manager(
                 "message": f"No OSC server running on port {port}",
             }
 
-        # Clear any existing recording with this name
-        osc_recordings[recording_name] = []
+        # Replace any existing recording with this name, including one still in progress
+        _detach_recording(recording_name)
+        captured: list[dict[str, Any]] = []
+        osc_recordings[recording_name] = captured
 
-        # Mark that we're recording (this would need to be implemented in OSCServer)
-        # For now, just acknowledge the start
+        def capture(message: OSCMessage) -> None:
+            if filter_address is None or filter_address in message.address:
+                captured.append(
+                    {"address": message.address, "args": list(message.args), "timestamp": message.timestamp}
+                )
+
+        osc_servers[port].message_listeners.append(capture)
+        _active_captures[recording_name] = (osc_servers[port], capture)
         return {
             "status": "success",
             "message": f"Started recording '{recording_name}' on port {port}",
@@ -1968,6 +1989,12 @@ async def osc_recorder_manager(
             return {
                 "status": "error",
                 "message": f"No recording found with name '{recording_name}'",
+            }
+
+        if not _detach_recording(recording_name):
+            return {
+                "status": "error",
+                "message": f"Recording '{recording_name}' is not in progress",
             }
 
         message_count = len(osc_recordings[recording_name])
@@ -2042,6 +2069,7 @@ async def osc_recorder_manager(
                 "message": f"No recording found with name '{recording_name}'",
             }
 
+        _detach_recording(recording_name)
         del osc_recordings[recording_name]
         return {
             "status": "success",

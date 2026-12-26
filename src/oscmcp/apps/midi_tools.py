@@ -18,11 +18,12 @@ def register_midi_tools(server: FastMCP) -> None:
     """Registers MIDI Bridge control tools on the FastMCP server."""
 
     @server.tool()
-    async def get_midi_ports() -> dict[str, list[str]]:
+    async def get_midi_ports() -> dict[str, Any]:
         """Retrieve lists of available physical/virtual MIDI inputs and outputs on the host.
 
         Returns:
-            Dictionary with keys 'inputs' and 'outputs' containing lists of port names.
+            Dictionary with 'status', plus 'inputs' and 'outputs' lists of port names
+            on success or 'message' on error.
         """
         try:
             inputs = mido.get_input_names()

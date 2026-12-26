@@ -27,7 +27,7 @@ $BackendJob = Start-Job -Name "osc-mcp-backend" -ScriptBlock {
     param($Root, $Port)
     Set-Location $Root
     $env:OSC_MCP_PORT = "$Port"
-    uv run -m oscmcp
+    uv run python run_server.py
 } -ArgumentList $ScriptRoot, $BackendPort
 
 # Readiness poll

@@ -76,6 +76,8 @@ class OSCServer:
         self.port = port
         self.protocol = protocol.lower()
         self.dispatcher = dispatcher.Dispatcher()
+        # Without a default handler python-osc silently drops every unmapped address.
+        self.dispatcher.set_default_handler(self._handle_osc_message)
         self.server = None
         self._transport = None
         self._tcp_server: asyncio.Server | None = None
@@ -83,6 +85,8 @@ class OSCServer:
         self._callbacks: dict[str, Callable] = {}
         self._message_buffer: list[OSCMessage] = []
         self._max_buffer_size = max_buffer_size
+        # Called with every received OSCMessage (used by osc_recorder_manager).
+        self.message_listeners: list[Callable[[OSCMessage], None]] = []
 
     def add_handler(self, address: str, callback: Callable) -> None:
         """Add a handler for a specific OSC address."""
@@ -96,6 +100,9 @@ class OSCServer:
 
         if len(self._message_buffer) > self._max_buffer_size:
             self._message_buffer.pop(0)
+
+        for listener in self.message_listeners:
+            listener(message)
 
         logger.debug(f"Received {self.protocol.upper()} OSC message at {address}: {args}")
 

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-26
+
+### Fixed
+- **`start_osc_server`**: UDP messages were silently dropped because the dispatcher had no default handler; they now reach the buffer tools (`get_received_messages`, `get_latest_message`, `get_osc_server_stats`).
+- **`osc_recorder_manager`**: `start_recording` acknowledged but captured nothing. It now records from the running server until `stop_recording`, honouring `filter_address` (substring match). Stopping a recording that is not in progress is an error.
+- **`get_midi_ports`**: return annotation did not match the returned dict, so validating MCP clients rejected every call.
+- **`fleet-start.config.ps1`**: started `web_sota/backend/server.py` (health and logs only), leaving every `/api/v1` dashboard call a 404. Now starts `oscmcp.api.main:app`. Known issue: that backend has no `/api/logs`, and the dashboard's Logs page crashes on the missing response.
+- **`start.ps1`**: ran `python -m oscmcp`, which serves stdio and never opened the backend port. Now runs `run_server.py`.
+
+### Security
+- Updated vulnerable Python and npm dependencies within their current major versions. Fixes for `cryptography`, `filelock` and `setuptools` need a new major and are still open.
+
 ## [0.3.3] — 2026-09-05
 
 ### Fixed
