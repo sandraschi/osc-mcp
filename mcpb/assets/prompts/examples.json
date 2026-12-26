@@ -145,8 +145,8 @@
     "prompt": "start bridge",
     "tool": "start_midi_bridge",
     "arguments": {
-      "input_port": "0",
-      "output_port": "1"
+      "osc_host": "127.0.0.1",
+      "osc_port": 7000
     }
   },
   {
@@ -162,17 +162,13 @@
     "prompt": "map cc1",
     "tool": "add_midi_mapping",
     "arguments": {
+      "direction": "midi_to_osc",
+      "osc_address": "/mixer/volume",
+      "midi_type": "control_change",
       "control": 1,
       "channel": 1,
-      "osc_address": "/mixer/volume",
-      "osc_range": [
-        0,
-        1
-      ],
-      "midi_range": [
-        0,
-        127
-      ]
+      "min_val": 0,
+      "max_val": 1
     }
   },
   {
@@ -234,8 +230,8 @@
     "arguments": {
       "device": "both",
       "pattern": "sine",
-      "duration": 2.0,
-      "frequency_hz": 2.0
+      "duration": 2,
+      "frequency_hz": 2
     }
   },
   {
@@ -246,19 +242,19 @@
     "arguments": {
       "device": "left",
       "pattern": "square",
-      "duration": 1.0,
-      "frequency_hz": 4.0
+      "duration": 1,
+      "frequency_hz": 4
     }
   },
   {
-    "name": "ableton-get_status",
-    "description": "Ableton get_status",
-    "prompt": "ableton get_status",
+    "name": "ableton-play_clip",
+    "description": "Ableton play clip",
+    "prompt": "ableton play clip",
     "tool": "ableton_manager",
     "arguments": {
-      "operation": "get_status",
-      "host": "127.0.0.1",
-      "port": 11000
+      "operation": "play_clip",
+      "track_index": 0,
+      "clip_slot": 0
     }
   },
   {
@@ -295,58 +291,45 @@
     }
   },
   {
-    "name": "ableton-trigger_clip",
-    "description": "Ableton trigger_clip",
-    "prompt": "ableton trigger_clip",
+    "name": "ableton-fire_scene",
+    "description": "Ableton fire scene",
+    "prompt": "ableton fire scene",
     "tool": "ableton_manager",
     "arguments": {
-      "operation": "trigger_clip",
-      "host": "127.0.0.1",
-      "port": 11000
+      "operation": "fire_scene",
+      "scene_id": 0
     }
   },
   {
-    "name": "vcv-set_fader",
-    "description": "VCV set_fader",
-    "prompt": "vcv set_fader",
+    "name": "vcv-set_parameter",
+    "description": "VCV set parameter",
+    "prompt": "vcv set parameter",
     "tool": "vcv_manager",
     "arguments": {
-      "operation": "set_fader",
-      "mapping_slot": 3,
+      "operation": "set_parameter",
+      "module_id": 3,
       "value": 0.75
     }
   },
   {
-    "name": "vcv-set_encoder",
-    "description": "VCV set_encoder",
-    "prompt": "vcv set_encoder",
+    "name": "vcv-trigger",
+    "description": "VCV trigger",
+    "prompt": "vcv trigger",
     "tool": "vcv_manager",
     "arguments": {
-      "operation": "set_encoder",
-      "mapping_slot": 3,
-      "value": 0.75
+      "operation": "trigger",
+      "module_id": 4
     }
   },
   {
-    "name": "vcv-set_button",
-    "description": "VCV set_button",
-    "prompt": "vcv set_button",
+    "name": "vcv-sync_reaper_tempo",
+    "description": "VCV sync reaper tempo",
+    "prompt": "vcv sync reaper tempo",
     "tool": "vcv_manager",
     "arguments": {
-      "operation": "set_button",
-      "mapping_slot": 3,
-      "value": 0.75
-    }
-  },
-  {
-    "name": "vcv-get_status",
-    "description": "VCV get_status",
-    "prompt": "vcv get_status",
-    "tool": "vcv_manager",
-    "arguments": {
-      "operation": "get_status",
-      "mapping_slot": 3,
-      "value": 0.75
+      "operation": "sync_reaper_tempo",
+      "module_id": 3,
+      "reaper_tempo": 120
     }
   },
   {
@@ -382,67 +365,70 @@
     "prompt": "vrchat set_parameter",
     "tool": "vrchat_manager",
     "arguments": {
-      "operation": "set_parameter"
+      "operation": "set_parameter",
+      "param_name": "Smile",
+      "value": 1
     }
   },
   {
-    "name": "vrchat-mgr-get_status",
-    "description": "VRChat mgr get_status",
-    "prompt": "vrchat get_status",
+    "name": "vrchat-mgr-send_chat",
+    "description": "VRChat send chat",
+    "prompt": "vrchat send chat",
     "tool": "vrchat_manager",
     "arguments": {
-      "operation": "get_status"
+      "operation": "send_chat",
+      "message": "Hello"
     }
   },
   {
-    "name": "sc-s_new",
-    "description": "SC s_new",
-    "prompt": "s_new",
+    "name": "sc-create_synth",
+    "description": "SC create synth",
+    "prompt": "sc create synth",
     "tool": "supercollider_manager",
     "arguments": {
-      "operation": "s_new",
-      "host": "127.0.0.1",
-      "port": 57110
+      "operation": "create_synth",
+      "def_name": "default",
+      "node_id": 1000
     }
   },
   {
-    "name": "sc-n_free",
-    "description": "SC n_free",
-    "prompt": "n_free",
+    "name": "sc-free_node",
+    "description": "SC free node",
+    "prompt": "sc free node",
     "tool": "supercollider_manager",
     "arguments": {
-      "operation": "n_free",
-      "host": "127.0.0.1",
-      "port": 57110
+      "operation": "free_node",
+      "node_id": 1000
     }
   },
   {
-    "name": "sc-get_status",
-    "description": "SC get_status",
-    "prompt": "get_status",
+    "name": "sc-status",
+    "description": "SC status",
+    "prompt": "sc status",
     "tool": "supercollider_manager",
     "arguments": {
-      "operation": "get_status",
-      "host": "127.0.0.1",
-      "port": 57110
+      "operation": "status"
     }
   },
   {
-    "name": "max-send_message",
-    "description": "Max send_message",
-    "prompt": "send_message",
+    "name": "max-send_float",
+    "description": "Max send float",
+    "prompt": "max send float",
     "tool": "maxmsp_manager",
     "arguments": {
-      "operation": "send_message"
+      "operation": "send_float",
+      "receiver": "volume",
+      "value": 0.5
     }
   },
   {
-    "name": "max-get_status",
-    "description": "Max get_status",
-    "prompt": "get_status",
+    "name": "max-send_bang",
+    "description": "Max send bang",
+    "prompt": "max send bang",
     "tool": "maxmsp_manager",
     "arguments": {
-      "operation": "get_status"
+      "operation": "send_bang",
+      "receiver": "start"
     }
   },
   {
@@ -457,25 +443,24 @@
     }
   },
   {
-    "name": "resolume-trigger_clip",
-    "description": "Resolume trigger_clip",
-    "prompt": "trigger_clip",
+    "name": "resolume-play_clip",
+    "description": "Resolume play clip",
+    "prompt": "resolume play clip",
     "tool": "resolume_manager",
     "arguments": {
-      "operation": "trigger_clip",
+      "operation": "play_clip",
       "layer": 1,
-      "opacity": 0.8
+      "column": 1
     }
   },
   {
-    "name": "resolume-get_status",
-    "description": "Resolume get_status",
-    "prompt": "get_status",
+    "name": "resolume-set_bpm",
+    "description": "Resolume set bpm",
+    "prompt": "resolume set bpm",
     "tool": "resolume_manager",
     "arguments": {
-      "operation": "get_status",
-      "layer": 1,
-      "opacity": 0.8
+      "operation": "set_bpm",
+      "bpm": 120
     }
   },
   {
@@ -484,25 +469,30 @@
     "prompt": "send_bang",
     "tool": "puredata_manager",
     "arguments": {
-      "operation": "send_bang"
+      "operation": "send_bang",
+      "receiver": "metro"
     }
   },
   {
-    "name": "pd-get_status",
-    "description": "PD get_status",
-    "prompt": "get_status",
+    "name": "pd-send_float",
+    "description": "PD send float",
+    "prompt": "pd send float",
     "tool": "puredata_manager",
     "arguments": {
-      "operation": "get_status"
+      "operation": "send_float",
+      "receiver": "volume",
+      "value": 0.5
     }
   },
   {
-    "name": "recorder-record",
-    "description": "Recorder record",
-    "prompt": "record",
+    "name": "recorder-start",
+    "description": "Recorder start",
+    "prompt": "recorder start",
     "tool": "osc_recorder_manager",
     "arguments": {
-      "operation": "record"
+      "operation": "start_recording",
+      "recording_name": "take1",
+      "port": 9001
     }
   },
   {
@@ -511,79 +501,85 @@
     "prompt": "playback",
     "tool": "osc_recorder_manager",
     "arguments": {
-      "operation": "playback"
+      "operation": "playback_recording",
+      "recording_name": "take1",
+      "port": 7000
     }
   },
   {
-    "name": "recorder-get_status",
-    "description": "Recorder get_status",
-    "prompt": "get_status",
+    "name": "recorder-stop",
+    "description": "Recorder stop",
+    "prompt": "recorder stop",
     "tool": "osc_recorder_manager",
     "arguments": {
-      "operation": "get_status"
+      "operation": "stop_recording",
+      "recording_name": "take1"
     }
   },
   {
-    "name": "loader-load",
-    "description": "Loader load",
-    "prompt": "load",
+    "name": "loader-load_midi_file",
+    "description": "Loader load midi file",
+    "prompt": "loader load midi file",
     "tool": "music_loader_manager",
     "arguments": {
-      "operation": "load"
+      "operation": "load_midi_file",
+      "midi_file_path": "C:/Music/song.mid"
     }
   },
   {
-    "name": "loader-play",
-    "description": "Loader play",
-    "prompt": "play",
+    "name": "loader-start_performance",
+    "description": "Loader start performance",
+    "prompt": "loader start performance",
     "tool": "music_loader_manager",
     "arguments": {
-      "operation": "play"
+      "operation": "start_performance"
     }
   },
   {
-    "name": "orch-generate",
-    "description": "Orch generate",
-    "prompt": "generate",
+    "name": "orch-organ_voice_setup",
+    "description": "Orch organ voice setup",
+    "prompt": "orch organ voice setup",
     "tool": "music_orchestrator",
     "arguments": {
-      "operation": "generate"
+      "operation": "organ_voice_setup",
+      "organ_module": 1
     }
   },
   {
-    "name": "orch-execute",
-    "description": "Orch execute",
-    "prompt": "execute",
+    "name": "orch-performance_start",
+    "description": "Orch performance start",
+    "prompt": "orch performance start",
     "tool": "music_orchestrator",
     "arguments": {
-      "operation": "execute"
+      "operation": "performance_start"
     }
   },
   {
-    "name": "workflow-start",
-    "description": "Workflow start",
-    "prompt": "start",
+    "name": "workflow-start_all",
+    "description": "Workflow start all",
+    "prompt": "workflow start all",
     "tool": "audio_workflow_manager",
     "arguments": {
-      "operation": "start"
+      "operation": "start_all"
     }
   },
   {
-    "name": "workflow-stop",
-    "description": "Workflow stop",
-    "prompt": "stop",
+    "name": "workflow-stop_all",
+    "description": "Workflow stop all",
+    "prompt": "workflow stop all",
     "tool": "audio_workflow_manager",
     "arguments": {
-      "operation": "stop"
+      "operation": "stop_all"
     }
   },
   {
-    "name": "workflow-status",
-    "description": "Workflow status",
-    "prompt": "status",
+    "name": "workflow-sync_tempo_all",
+    "description": "Workflow sync tempo all",
+    "prompt": "workflow sync tempo all",
     "tool": "audio_workflow_manager",
     "arguments": {
-      "operation": "status"
+      "operation": "sync_tempo_all",
+      "bpm": 120
     }
   },
   {
@@ -665,7 +661,7 @@
       "operation": "go",
       "cue_id": "cue-1",
       "slider_index": 0,
-      "level": -6.0,
+      "level": -6,
       "host": "127.0.0.1",
       "port": 53000
     }
@@ -679,7 +675,7 @@
       "operation": "stop",
       "cue_id": "cue-1",
       "slider_index": 0,
-      "level": -6.0,
+      "level": -6,
       "host": "127.0.0.1",
       "port": 53000
     }
@@ -693,7 +689,7 @@
       "operation": "panic",
       "cue_id": "cue-1",
       "slider_index": 0,
-      "level": -6.0,
+      "level": -6,
       "host": "127.0.0.1",
       "port": 53000
     }
@@ -707,7 +703,7 @@
       "operation": "trigger_cue",
       "cue_id": "cue-1",
       "slider_index": 0,
-      "level": -6.0,
+      "level": -6,
       "host": "127.0.0.1",
       "port": 53000
     }
@@ -721,7 +717,7 @@
       "operation": "set_slider_level",
       "cue_id": "cue-1",
       "slider_index": 0,
-      "level": -6.0,
+      "level": -6,
       "host": "127.0.0.1",
       "port": 53000
     }

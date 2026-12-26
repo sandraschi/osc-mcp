@@ -12,7 +12,7 @@ Welcome to osc-mcp. This guide teaches you to drive Ableton Live, TouchDesigner,
 
 ### Ableton Live (needs AbletonOSC)
 Install AbletonOSC, enable it in Preferences Link/Tempo/MIDI, restart Live. Then:
-ableton_manager(operation="get_status", host="127.0.0.1", port=11000) should return tempo/track state. If it no-ops, the script is not enabled — recheck the Remote Scripts folder.
+ableton_manager(operation="set_tempo", bpm=128) should change the tempo shown in Live. If it no-ops, the script is not enabled - recheck the Remote Scripts folder.
 
 ### TouchDesigner
 Create a new .toe, add OSC In CHOP port 12000 address /touch/in/*, DAT table for logging. Then:
@@ -23,11 +23,11 @@ Enable Settings OSC, run VRChat. Then:
 set_vrchat_expression(expression="Smile", intensity=0.8) and trigger_vrchat_haptic_lfo(device="both", pattern="sine", duration=2, frequency_hz=2). Check Unified Expressions by looking at avatar face.
 
 ### VCV Rack + OSCelot
-Install OSCelot via VCV Library, patch Organ Three + Audio module to speakers, add OSCelot, enable its Send+Receive toggles (off by default), Map slot 3 to Organ's filter knob (direct param mode not needed — just Map). Then vcv_manager(operation="set_fader", mapping_slot=3, value=0.75) sends /fader [3,0.75] — send it TWICE (first types slot, second applies) per OSCelot processOscMessage quirk. See docs/OSCELOT_MAPPING_GUIDE.md primary source.
+Install OSCelot via VCV Library, patch Organ Three + Audio module to speakers, add OSCelot, enable its Send+Receive toggles (off by default), Map slot 3 to Organ's filter knob (direct param mode not needed - just Map). Then vcv_manager(operation="set_parameter", module_id=3, value=0.75) sends /fader [3,0.75] - send it TWICE (first types slot, second applies) per OSCelot processOscMessage quirk. See docs/OSCELOT_MAPPING_GUIDE.md primary source.
 
 ### SuperCollider
 Boot scsynth (not just scide IDE). Then:
-supercollider_manager(operation="get_status", host="127.0.0.1", port=57110) -> server running. Then s_new default freq 440.
+supercollider_manager(operation="status") -> server running. Then s_new default freq 440.
 
 ### Max/MSP, Pure Data, Resolume, QLab, OBS
 Analogous: create udpreceive/netreceive at documented port, watch.
@@ -52,7 +52,7 @@ execute_osc_workflow on a generated fade, then save_workflow_descriptor(workflow
 ## Dialogues (what to say, what the model should do)
 
 User: Set Ableton tempo to 128 and play
-Model: Check onboarding reports AbletonOSC installed and running; ableton_manager operation=set_tempo tempo 128; then send_osc /live/play trigger; then ableton_manager get_status to confirm tempo. If no-ops, ask about Remote Scripts.
+Model: Check onboarding reports AbletonOSC installed and running; ableton_manager operation=set_tempo bpm 128; then ableton_manager operation=play; then check the tempo shown in Live. If no-ops, ask about Remote Scripts.
 
 User: Map my MIDI fighter CC74 to VCV filter slot 5
 Model: get_midi_ports confirm device; add_midi_mapping cc74 ch1 osc_address /fader values mapped to slot 5; explain send-twice rule; show_active_mappings; ask to wiggle knob.
@@ -69,7 +69,7 @@ Model: save_workflow_descriptor with a stable workflow_id; list_arazzo_workflows
 ## Troubleshooting by Symptom
 
 Symptom: call returns status success but app does not change
-Cause: UDP fire-and-forget to dead port or disabled OSC input; or missing bridge (AbletonOSC/OSCelot Send off). Fix: verify target running, OSC enabled on expected port, bridge installed and toggled on, firewall UDP allow. Confirm with a read-back (get_status, buffer inspection, visual check).
+Cause: UDP fire-and-forget to dead port or disabled OSC input; or missing bridge (AbletonOSC/OSCelot Send off). Fix: verify target running, OSC enabled on expected port, bridge installed and toggled on, firewall UDP allow. Confirm with a read-back (supercollider_manager status, get_received_messages, visual check).
 
 Symptom: VCV knob does not move until second send
 Cause: OSCelot slot-creation quirk — first message creates/types slot, second applies value. Fix: send twice by design.
@@ -132,7 +132,7 @@ Assistant: Detail OSCelot Map slot 3 to filter knob, enable Send/Receive, send /
 
 Dialogue 5 — SuperCollider chord
 User: Play C major triad then fade out
-Assistant: supercollider_manager s_new default freq 261,329,392; n_set amp 0.6; sleep 2; n_free; show pf card for available synths.
+Assistant: supercollider_manager create_synth three times (def_name default, node_id 1000-1002); set_control freq 261, 329, 392 and amp 0.6; sleep 2; free_node; show pf card for available synths.
 
 ... (repeat pattern for 20 more dialogues covering Max patch control, Pure Data metro, QLab panic/go, OBS scene cuts, MIDI bridge CC->OSC, reactive beat sync, subnet scan then OSCQuery then control, Arazzo chaining, oscilloscope monitoring, control faders manual triggers, diagnostics via /api/v1/diagnostics, onboarding apps interpretation, troubleshooting each silent-no-op)
 
